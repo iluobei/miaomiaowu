@@ -18,40 +18,65 @@ import (
 
 // ===== Server酱 =====
 //
-// Turbo 版:POST https://sctapi.ftqq.com/{SendKey}.send
+// Server酱 Max:SendKey 形如 scx-{uid}-{key}(严格区分大小写),POST https://{uid}.max.ft07.com/{SendKey}.send
 // Server酱³:SendKey 形如 sctp{uid}t…,POST https://{uid}.push.ft07.com/send/{SendKey}.send
-// (与官方 serverchan-sdk 的判定一致)。两者都收 JSON {title, desp},desp 为 Markdown。
+// Turbo 版:POST https://sctapi.ftqq.com/{SendKey}.send
+// (与官方 serverchan-sdk 1.2.0 的判定一致)。三者均支持 JSON {title, desp},desp 为 Markdown。
 // 免费版 Turbo 每天只有 5 条,超额后服务端拒收 —— 前端会提示只订阅关键事件。
 
-var serverChan3Key = regexp.MustCompile(`^sctp(\d+)t`)
+var (
+	serverChanMaxKey = regexp.MustCompile(`^scx-([1-9][0-9]{0,19})-(.+)$`)
+	serverChan3Key   = regexp.MustCompile(`^sctp(\d+)t`)
+)
+
+func resolveServerChanEndpoint(key string) (string, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", errors.New("缺少 SendKey")
+	}
+	if strings.ContainsAny(key, "/?#: \t\r\n") {
+		return "", errors.New("SendKey 格式不对(只填 SendKey 本身,不要填整条链接)")
+	}
+	if strings.HasPrefix(key, "scx-") {
+		m := serverChanMaxKey.FindStringSubmatch(key)
+		if m == nil {
+			return "", errors.New("Server酱 Max SendKey 格式不对")
+		}
+		return "https://" + m[1] + ".max.ft07.com/" + url.PathEscape(key) + ".send", nil
+	}
+	if strings.HasPrefix(key, "sctp") {
+		m := serverChan3Key.FindStringSubmatch(key)
+		if m == nil {
+			return "", errors.New("Server酱³ SendKey 格式不对")
+		}
+		return "https://" + m[1] + ".push.ft07.com/send/" + url.PathEscape(key) + ".send", nil
+	}
+	return "https://sctapi.ftqq.com/" + url.PathEscape(key) + ".send", nil
+}
 
 // serverChanEndpoint 测试里替换成 httptest 地址。
-var serverChanEndpoint = func(key string) string {
-	if m := serverChan3Key.FindStringSubmatch(key); m != nil {
-		return "https://" + m[1] + ".push.ft07.com/send/" + url.PathEscape(key) + ".send"
-	}
-	return "https://sctapi.ftqq.com/" + url.PathEscape(key) + ".send"
-}
+var serverChanEndpoint = resolveServerChanEndpoint
 
 type serverChanChannel struct{ key string }
 
 func newServerChanChannel(key string) (Channel, error) {
 	key = strings.TrimSpace(key)
-	if key == "" {
-		return nil, errors.New("缺少 SendKey")
-	}
-	if strings.ContainsAny(key, "/?#: ") {
-		return nil, errors.New("SendKey 格式不对(只填 SendKey 本身,不要填整条链接)")
+	if _, err := resolveServerChanEndpoint(key); err != nil {
+		return nil, err
 	}
 	return &serverChanChannel{key: key}, nil
 }
 
 func (c *serverChanChannel) Send(ctx context.Context, m Msg) error {
+	endpoint, err := serverChanEndpoint(c.key)
+	if err != nil {
+		return fmt.Errorf("Server酱: %w", err)
+	}
 	title, body := splitTitle(m)
 	if strings.TrimSpace(title) == "" {
 		title = "妙妙屋通知"
 	}
-	status, header, resp, err := postJSON(ctx, serverChanEndpoint(c.key), map[string]string{
+	status, header, resp, err := postJSON(ctx, endpoint, map[string]string{
 		// 标题上限 32 字
 		"title": truncateRunes(title, 32),
 		"desp":  ToStandardMarkdown(body, true),
