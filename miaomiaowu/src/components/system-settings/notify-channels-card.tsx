@@ -87,7 +87,7 @@ const TYPE_LABELS: Record<string, string> = {
 const TYPE_HINTS: Record<string, string> = {
   smtp: '用自己的邮箱发通知:填发件邮箱的 SMTP 服务器。QQ / 163 / Gmail 等要先在邮箱设置里开启 SMTP,「密码」填授权码(应用专用密码)而不是登录密码。端口与加密方式要对应:465 选 SSL/TLS,587 选 STARTTLS。邮箱服务商对短时间大量发信很敏感,建议只订阅离线、到期这类关键事件。',
   serverchan:
-    '在 sct.ftqq.com 获取 SendKey(Turbo 版 SCT 开头,Server酱³ 为 sctp 开头)。注意:免费版每天只能推送 5 条,建议只订阅离线、到期这类关键事件。',
+    '支持 Server酱 Max(scx- 开头)、Server酱³(sctp 开头)与 Turbo 版(SCT 开头),在对应控制台获取 SendKey。注意:免费版 Turbo 每天只能推送 5 条,建议只订阅离线、到期这类关键事件。',
   feishu:
     '在飞书群里添加「自定义机器人」,复制 Webhook 地址;开了「签名校验」就把密钥也填上。飞书限制每个机器人每秒 5 条、每分钟 100 条,超出的消息会排队或被丢弃。',
   dingtalk:
@@ -152,7 +152,7 @@ const PARAM_FIELDS: Record<string, ParamField[]> = {
       key: 'sendkey',
       label: 'SendKey',
       secret: true,
-      placeholder: 'SCT… / sctp…',
+      placeholder: 'scx-… / sctp… / SCT…',
     },
   ],
   feishu: [
